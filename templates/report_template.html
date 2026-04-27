@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>医保飞检应对仿真推演器 - 报告</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: #f5f7fa;
+            color: #333;
+            line-height: 1.6;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 10px;
+        }
+        .summary {
+            background: white;
+            border-radius: 10px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        .summary-item {
+            text-align: center;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+        .summary-item .value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #667eea;
+        }
+        .summary-item .label {
+            color: #666;
+            font-size: 0.9em;
+        }
+        .section {
+            background: white;
+            border-radius: 10px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .section h2 {
+            color: #2c3e50;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #667eea;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+        th {
+            background: #f8f9fa;
+            font-weight: 600;
+        }
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin: 20px 0;
+        }
+        .alert {
+            background: #fff3cd;
+            border: 1px solid #ffc107;
+            border-radius: 5px;
+            padding: 15px;
+            margin: 10px 0;
+        }
+        .material-list {
+            list-style: none;
+        }
+        .material-list li {
+            padding: 10px;
+            margin: 5px 0;
+            background: #f8f9fa;
+            border-radius: 5px;
+            border-left: 4px solid #667eea;
+        }
+        .vulnerability-high { color: #e74c3c; font-weight: bold; }
+        .vulnerability-medium { color: #f39c12; font-weight: bold; }
+        .vulnerability-low { color: #27ae60; font-weight: bold; }
+        .footer {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>医保飞检应对仿真推演器 - 检查报告</h1>
+
+        <div class="summary">
+            <h2>仿真参数概览</h2>
+            <div class="summary-grid">
+                <div class="summary-item">
+                    <div class="value">{{ total_rounds }}</div>
+                    <div class="label">总回合数</div>
+                </div>
+                <div class="summary-item">
+                    <div class="value">{{ violations_count }}</div>
+                    <div class="label">发现违规数</div>
+                </div>
+                <div class="summary-item">
+                    <div class="value">{{ hospital_name }}</div>
+                    <div class="label">医院名称</div>
+                </div>
+                <div class="summary-item">
+                    <div class="value {% if final_vulnerability > 0.6 %}vulnerability-high{% elif final_vulnerability > 0.3 %}vulnerability-medium{% else %}vulnerability-low{% endif %}">
+                        {{ final_vulnerability_percentage }}
+                    </div>
+                    <div class="label">最终风险暴露度</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>回合时间线</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>回合</th>
+                        <th>检查规则</th>
+                        <th>发现违规</th>
+                        <th>证据强度</th>
+                        <th>医院应对</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for record in timeline %}
+                    <tr>
+                        <td>{{ record.round }}</td>
+                        <td>{{ record.inspector_action.rule_id }}</td>
+                        <td>{% if record.inspector_action.violation_detected %}是{% else %}否{% endif %}</td>
+                        <td>{{ (record.inspector_action.evidence_strength * 100)|round(1) }}%</td>
+                        <td>{{ record.hospital_action.action }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="section">
+            <h2>违规发现汇总</h2>
+            <div class="chart-container">
+                <canvas id="violationsChart"></canvas>
+            </div>
+            {% if violations %}
+            <div class="alert">
+                <strong>注意:</strong> 发现 {{ violations|length }} 条违规，建议优先处理以下高风险项。
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>规则名称</th>
+                        <th>证据强度</th>
+                        <th>描述</th>
+                        <th>回合</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for v in violations %}
+                    <tr>
+                        <td>{{ v.rule_name }}</td>
+                        <td>{{ (v.evidence_strength * 100)|round(1) }}%</td>
+                        <td>{{ v.description }}</td>
+                        <td>{{ v.round }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <p>未发现明显违规。</p>
+            {% endif %}
+        </div>
+
+        <div class="section">
+            <h2>材料缺口清单</h2>
+            <div class="chart-container">
+                <canvas id="materialGapsChart"></canvas>
+            </div>
+            {% if material_gaps %}
+            <ul class="material-list">
+                {% for gap in material_gaps[:10] %}
+                <li>
+                    <strong>{{ gap.rule_id }}</strong>:
+                    缺口 {{ (gap.gap * 100)|round(1) }}% (当前完备度 {{ (gap.preparedness * 100)|round(1) }}%)
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p>材料完备度良好。</p>
+            {% endif %}
+        </div>
+
+        <div class="section">
+            <h2>风险趋势</h2>
+            <div class="chart-container">
+                <canvas id="vulnerabilityChart"></canvas>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>材料准备建议清单</h2>
+            {% if material_gaps %}
+            <p>根据仿真结果，建议优先补充以下材料：</p>
+            <ol>
+                {% for gap in material_gaps[:5] %}
+                <li><strong>{{ gap.rule_id }}</strong>: 当前完备度 {{ (gap.preparedness * 100)|round(1) }}%，建议提升至 90% 以上</li>
+                {% endfor %}
+            </ol>
+            {% else %}
+            <p>材料准备充分，继续保持。</p>
+            {% endif %}
+        </div>
+
+        <div class="footer">
+            <p>本报告由医保飞检应对仿真推演器自动生成</p>
+            <p>数据仅供演练参考，不代表真实检查结果</p>
+        </div>
+    </div>
+
+    <script>
+        // 违规发现柱状图
+        const violationsCtx = document.getElementById('violationsChart').getContext('2d');
+        new Chart(violationsCtx, {
+            type: 'bar',
+            data: {
+                labels: [{% for v in violations %}'{{ v.rule_name }}'{% if not loop.last %}, {% endif %}{% endfor %}],
+                datasets: [{
+                    label: '证据强度',
+                    data: [{% for v in violations %}{{ v.evidence_strength }}{% if not loop.last %}, {% endif %}{% endfor %}],
+                    backgroundColor: 'rgba(102, 126, 234, 0.8)'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } }
+            }
+        });
+
+        // 材料缺口雷达图
+        const materialCtx = document.getElementById('materialGapsChart').getContext('2d');
+        new Chart(materialCtx, {
+            type: 'bar',
+            data: {
+                labels: [{% for gap in material_gaps[:8] %}'{{ gap.rule_id }}'{% if not loop.last %}, {% endif %}{% endfor %}],
+                datasets: [{
+                    label: '缺口比例',
+                    data: [{% for gap in material_gaps[:8] %}{{ gap.gap }}{% if not loop.last %}, {% endif %}{% endfor %}],
+                    backgroundColor: 'rgba(231, 76, 60, 0.8)'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } }
+            }
+        });
+
+        // 风险趋势折线图
+        const vulnCtx = document.getElementById('vulnerabilityChart').getContext('2d');
+        new Chart(vulnCtx, {
+            type: 'line',
+            data: {
+                labels: [{% for vt in vulnerability_timeline %}{{ vt.round }}{% if not loop.last %}, {% endif %}{% endfor %}],
+                datasets: [{
+                    label: '风险暴露度',
+                    data: [{% for vt in vulnerability_timeline %}{{ vt.vulnerability }}{% if not loop.last %}, {% endif %}{% endfor %}],
+                    borderColor: 'rgba(231, 76, 60, 1)',
+                    backgroundColor: 'rgba(231, 76, 60, 0.1)',
+                    fill: true,
+                    tension: 0.4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: { y: { beginAtZero: true, max: 1 } }
+            }
+        });
+    </script>
+</body>
+</html>

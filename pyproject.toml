@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flight-inspector-sim"
+version = "0.1.0"
+description = "医保飞检应对仿真推演器 - 多智能体仿真工具"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "pytest>=7.0.0",
+    "pyyaml>=6.0",
+    "jinja2>=3.0.0",
+    "matplotlib>=3.5.0",
+    "tqdm>=4.0.0"
+]
+
+[project.scripts]
+flight-inspector = "src.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = "test_*.py"
+python_functions = "test_*"
